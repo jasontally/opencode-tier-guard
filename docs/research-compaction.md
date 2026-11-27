@@ -42,6 +42,17 @@ margin is 16k, so a larger step can make the summary request fall back to histor
 without the kept tail (`compaction.ts:508-516`). That costs cache reuse, not
 correctness.
 
+Live check on 2026-11-27 with `opencode-go/claude-haiku-5-5` (100k tier, input
+cap 100,000):
+
+- measured prompt reached 88,095
+- the next step compacted with a 52,346-token request
+- the prompt after compaction was 15,841
+- no request crossed the tier
+
+The fallback to a shorter summary request is visible in the 52k number. The
+compaction still succeeded and stayed under the tier.
+
 The tradeoff is explicit: while enabled, the model cannot use the higher tier.
 The model picker shows the capped window. `/tier` restores the source limits.
 

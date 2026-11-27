@@ -66,6 +66,20 @@ See [`docs/research-models-dev.md`](docs/research-models-dev.md) and
 
 Build the GUI bundle with `bun run build:gui` for a local checkout.
 
+## Verified live
+
+On 2026-11-27, Tier Guard capped `opencode-go/claude-haiku-5-5` at a 100,000
+input limit. A Haiku 5.5 session grew to 88,095 measured prompt tokens. The next
+step compacted before dispatch:
+
+- compaction request: 52,346 tokens, below the 100k tier
+- next prompt after compaction: 15,841 tokens
+- no request used the 5x tier
+
+The compaction happened at the start of the next step, which is how OpenCode's
+auto policy works. A turn that ends above the ceiling compacts before its next
+prompt, not after it goes idle.
+
 ## Limits
 
 - Tier Guard relies on OpenCode automatic compaction. With
@@ -77,7 +91,8 @@ Build the GUI bundle with `bun run build:gui` for a local checkout.
   restores the source input limit.
 - At a 100k tier the reserve is 16k, below OpenCode's measured 22k p99 step
   growth. A large step can make the summary request fall back to sending history
-  without the kept tail. That costs cache reuse, not correctness.
+  without the kept tail. The live test hit this: the 88k session compacted with a
+  52k summary request. That costs cache reuse, not correctness.
 - A 64k tier compacts at 48k and keeps up to 15k, so it can compact every one or
   two steps. That is a real cost; the 32k tiers are skipped for the same reason.
 - TypeScript is pinned to `7.1.0-beta`; the package does not rely on its
