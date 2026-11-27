@@ -1,0 +1,137 @@
+import { describe, expect, test } from "bun:test"
+import { Effect, Exit, Schema } from "effect"
+import { TestClock } from "effect/testing"
+import { Plugin } from "../src/index.js"
+
+type Json = Schema.Json
+
+const SOURCE = [
+  { providerID: "p", modelID: "m", limit: { context: 1_000_000, input: 900_000, output: 100_000 } },
+  { providerID: "p", modelID: "small", limit: { context: 128_000, output: 10_000 } },
+]
+
+function makeHost(options: { failRpc?: boolean; enabled?: boolean } = {}) {
+  const store = new Map<string, Json>()
+  if (options.enabled === false) store.set("settings", { enabled: false })
+  store.set("catalog", {
+    at: Date.now(),
+    tiers: [{ providerID: "p", modelID: "m", threshold: 200_000 }],
+  })
+  let handlers: Record<string, (input: unknown) => Effect.Effect<unknown, unknown>> = {}
+  let transforms: Array<(editor: any) => void> = []
+  let models = structuredClone(SOURCE) as Array<any>
+  let reloads = 0
+
+  const host = {
+    app: { name: "test", version: "0.0.0", channel: "local" },
+    options: {},
+    storage: {
+      get: (key: string) => Effect.sync(() => store.get(key)),
+      set: (key: string, value: Json) => Effect.sync(() => void store.set(key, value)),
+      remove: (key: string) => Effect.sync(() => void store.delete(key)),
+    },
+    model: {
+      list: () => Effect.succeed({ data: models }),
+      transform: (callback: (editor: any) => void) =>
+        Effect.sync(() => {
+          transforms.push(callback)
+          return { dispose: Effect.void }
+        }),
+      reload: () =>
+        Effect.sync(() => {
+          reloads += 1
+          models = structuredClone(SOURCE) as Array<any>
+          const editor = { list: () => models }
+          for (const transform of transforms) transform(editor)
+        }),
+    },
+    rpc: {
+      register: (_definition: unknown, value: typeof handlers) =>
+        options.failRpc
+          ? Effect.fail(new Error("rpc registration failed"))
+          : Effect.sync(() => {
+              handlers = value
+              return { dispose: Effect.void }
+            }),
+    },
+  }
+
+  return {
+    host,
+    store,
+    handlers: () => handlers,
+    models: () => models,
+    reloads: () => reloads,
+  }
+}
+
+describe("Tier Guard", () => {
+  test("caps a model at its price tier and restores on disable", async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fake = makeHost()
+          yield* Plugin.effect(fake.host as never)
+          yield* fake.host.model.reload()
+
+          expect(fake.models()[0].limit.context).toBe(1_000_000)
+          expect(fake.models()[0].limit.input).toBe(200_000)
+          expect(fake.models()[1].limit.context).toBe(128_000)
+
+          const off = yield* (fake.handlers().toggle({}) as Effect.Effect<unknown, never, never>)
+          expect(off).toMatchObject({ enabled: false })
+          expect(fake.models()[0].limit.context).toBe(1_000_000)
+          expect(fake.models()[0].limit.input).toBe(900_000)
+
+          const on = yield* (fake.handlers().toggle({}) as Effect.Effect<unknown, never, never>)
+          expect(on).toMatchObject({ enabled: true })
+          expect(fake.models()[0].limit.input).toBe(200_000)
+        }),
+      ).pipe(Effect.provide(TestClock.layer())),
+    )
+  })
+
+  test("starts from a persisted disabled setting", async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fake = makeHost({ enabled: false })
+          yield* Plugin.effect(fake.host as never)
+          yield* fake.host.model.reload()
+          expect(fake.models()[0].limit.input).toBe(900_000)
+
+          yield* (fake.handlers().toggle({}) as Effect.Effect<unknown, never, never>)
+          expect(fake.models()[0].limit.input).toBe(200_000)
+        }),
+      ).pipe(Effect.provide(TestClock.layer())),
+    )
+  })
+
+  test("setup fails cleanly when RPC registration fails", async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fake = makeHost({ failRpc: true })
+          const exit = yield* Effect.exit(Plugin.effect(fake.host as never))
+          expect(Exit.isFailure(exit)).toBe(true)
+        }),
+      ).pipe(Effect.provide(TestClock.layer())),
+    )
+  })
+
+  test("persists the setting and starts enabled by default", async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fake = makeHost()
+          yield* Plugin.effect(fake.host as never)
+          yield* fake.host.model.reload()
+          expect(fake.models()[0].limit.input).toBe(200_000)
+
+          yield* (fake.handlers().toggle({}) as Effect.Effect<unknown, never, never>)
+          expect(fake.store.get("settings")).toEqual({ enabled: false })
+        }),
+      ).pipe(Effect.provide(TestClock.layer())),
+    )
+  })
+})

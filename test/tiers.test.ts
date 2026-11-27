@@ -1,0 +1,27 @@
+import { describe, expect, test } from "bun:test"
+import { MIN_TIER, capLimits } from "../src/tiers.js"
+
+describe("capLimits", () => {
+  test("caps the input limit and leaves the context window alone", () => {
+    expect(capLimits({ context: 1_000_000 }, 200_000)).toEqual({ input: 200_000 })
+    expect(capLimits({ context: 1_000_000, input: 900_000 }, 200_000)).toEqual({ input: 200_000 })
+  })
+
+  test("does nothing when the input limit is already below the tier", () => {
+    expect(capLimits({ context: 1_000_000, input: 150_000 }, 200_000)).toBeUndefined()
+  })
+
+  test("does nothing when the real window is already below the tier", () => {
+    expect(capLimits({ context: 128_000 }, 200_000)).toBeUndefined()
+    expect(capLimits({ context: 200_000 }, 200_000)).toBeUndefined()
+  })
+
+  test("gives an unknown window a compaction target", () => {
+    expect(capLimits({ context: 0 }, 200_000)).toEqual({ input: 200_000 })
+  })
+
+  test("skips tiers below the floor", () => {
+    expect(MIN_TIER).toBe(64_000)
+    expect(capLimits({ context: 1_000_000 }, 32_000)).toBeUndefined()
+  })
+})
