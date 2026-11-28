@@ -36,7 +36,6 @@ export default Plugin.define({
         id: "toggle",
         title: ctx.t("title"),
         description: ctx.t("description"),
-        slash: { name: "tier" },
         run: () => {
           void run()
         },

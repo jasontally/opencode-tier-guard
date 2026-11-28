@@ -18,6 +18,8 @@ function makeHost(options: { failRpc?: boolean; enabled?: boolean } = {}) {
     tiers: [{ providerID: "p", modelID: "m", threshold: 200_000 }],
   })
   let handlers: Record<string, (input: unknown) => Effect.Effect<unknown, unknown>> = {}
+  const commands: Array<{ name: string; execute: (input: { sessionID: string }) => Effect.Effect<void, never, never> }> = []
+  const notices: string[] = []
   let transforms: Array<(editor: any) => void> = []
   let models = structuredClone(SOURCE) as Array<any>
   let reloads = 0
@@ -45,6 +47,19 @@ function makeHost(options: { failRpc?: boolean; enabled?: boolean } = {}) {
           for (const transform of transforms) transform(editor)
         }),
     },
+    session: {
+      synthetic: (input: { text: string }) =>
+        Effect.sync(() => {
+          notices.push(input.text)
+        }),
+    },
+    command: {
+      transform: (callback: (editor: { add: (command: (typeof commands)[number]) => void }) => void) =>
+        Effect.sync(() => {
+          callback({ add: (command) => commands.push(command) })
+          return { dispose: Effect.void }
+        }),
+    },
     rpc: {
       register: (_definition: unknown, value: typeof handlers) =>
         options.failRpc
@@ -62,6 +77,8 @@ function makeHost(options: { failRpc?: boolean; enabled?: boolean } = {}) {
     handlers: () => handlers,
     models: () => models,
     reloads: () => reloads,
+    commands,
+    notices,
   }
 }
 
@@ -102,6 +119,22 @@ describe("Tier Guard", () => {
 
           yield* (fake.handlers().toggle({}) as Effect.Effect<unknown, never, never>)
           expect(fake.models()[0].limit.input).toBe(200_000)
+        }),
+      ).pipe(Effect.provide(TestClock.layer())),
+    )
+  })
+
+  test("the server command toggles Tier Guard and reports in the session", async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fake = makeHost()
+          yield* Plugin.effect(fake.host as never)
+          const command = fake.commands.find((entry) => entry.name === "tier")
+          expect(command).toBeDefined()
+          yield* command!.execute({ sessionID: "ses_test" })
+          expect(fake.store.get("settings")).toEqual({ enabled: false })
+          expect(fake.notices.at(-1)).toContain("Tier Guard disabled")
         }),
       ).pipe(Effect.provide(TestClock.layer())),
     )

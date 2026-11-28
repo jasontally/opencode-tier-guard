@@ -1,5 +1,6 @@
 import { define } from "@opencode/plugin/effect/plugin"
 import { Cause, Clock, Duration, Effect, Option, Result } from "effect"
+import { Session } from "@opencode/schema/session"
 import { CATALOG_URL, decodeCatalogCache, fetchTiers } from "./catalog.js"
 import { PLUGIN_ID } from "./id.js"
 import { TierGuardRpc } from "./rpc.js"
@@ -114,6 +115,27 @@ export const Plugin = define({
     yield* ctx.rpc
       .register(TierGuardRpc, {
         toggle: () => toggle(),
+      })
+      .pipe(Effect.orDie)
+
+    yield* ctx.command
+      .transform((editor) => {
+        editor.add({
+          name: "tier",
+          description: "Toggle Tier Guard on or off for every session",
+          execute: ({ sessionID }) =>
+            Effect.gen(function* () {
+              const result = yield* toggle()
+              yield* ctx.session
+                .synthetic({
+                  sessionID: Session.ID.make(sessionID),
+                  text: result.message,
+                  resume: false,
+                  metadata: { source: "tier-guard" },
+                })
+                .pipe(Effect.catchCause(warning("failed to report the Tier Guard command")))
+            }),
+        })
       })
       .pipe(Effect.orDie)
 

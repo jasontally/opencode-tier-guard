@@ -14,7 +14,7 @@ export default Plugin.define({
           id: `${PLUGIN_ID}.command`,
           title: "Tier Guard",
           description: "Compact before a higher context-price tier",
-          slash: { name: "tier" },
+          palette: true,
           run: async () => {
             try {
               const result = parseToggleResult(await client.toggle({}))
