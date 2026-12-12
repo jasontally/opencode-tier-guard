@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Publish the release to npm. No behaviour change since 0.2.0.
+
 ## 0.2.0
 
 - Use OpenCode's processed `Model.Info.cost` tiers instead of fetching
