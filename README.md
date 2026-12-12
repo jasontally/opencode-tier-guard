@@ -1,5 +1,9 @@
 # Tier Guard
 
+[![npm version](https://img.shields.io/npm/v/opencode-tier-guard?label=npm)](https://www.npmjs.com/package/opencode-tier-guard)
+[![npm downloads](https://img.shields.io/npm/dm/opencode-tier-guard?label=downloads%2Fmonth)](https://www.npmjs.com/package/opencode-tier-guard)
+[![license](https://img.shields.io/npm/l/opencode-tier-guard)](https://github.com/jasontally/opencode-tier-guard/blob/main/LICENSE)
+
 An OpenCode V2 plugin that compacts a session before the model moves into a
 higher context-price tier.
 
