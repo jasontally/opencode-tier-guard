@@ -1,25 +1,35 @@
 import { describe, expect, test } from "bun:test"
-import { Effect, Exit, Schema } from "effect"
+import { Effect, Exit, Queue, Schema, Stream } from "effect"
 import { TestClock } from "effect/testing"
 import { Plugin } from "../src/index.js"
 
 type Json = Schema.Json
 
 const SOURCE = [
-  { providerID: "p", modelID: "m", limit: { context: 1_000_000, input: 900_000, output: 100_000 } },
-  { providerID: "p", modelID: "small", limit: { context: 128_000, output: 10_000 } },
+  {
+    providerID: "p",
+    modelID: "m",
+    limit: { context: 1_000_000, input: 900_000, output: 100_000 },
+    cost: [
+      { input: 1, output: 2 },
+      { tier: { type: "context", size: 200_000 }, input: 2, output: 4 },
+    ],
+  },
+  {
+    providerID: "p",
+    modelID: "small",
+    limit: { context: 128_000, output: 10_000 },
+    cost: [{ input: 1, output: 2 }],
+  },
 ]
 
-function makeHost(options: { failRpc?: boolean; enabled?: boolean } = {}) {
+function makeHost(options: { failRpc?: boolean; enabled?: boolean; queue?: Queue.Queue<unknown> } = {}) {
   const store = new Map<string, Json>()
   if (options.enabled === false) store.set("settings", { enabled: false })
-  store.set("catalog", {
-    at: Date.now(),
-    tiers: [{ providerID: "p", modelID: "m", threshold: 200_000 }],
-  })
   let handlers: Record<string, (input: unknown) => Effect.Effect<unknown, unknown>> = {}
   const commands: Array<{ name: string; execute: (input: { sessionID: string }) => Effect.Effect<void, never, never> }> = []
   const notices: string[] = []
+  const events: Array<{ name: string; data: unknown }> = []
   let transforms: Array<(editor: any) => void> = []
   let models = structuredClone(SOURCE) as Array<any>
   let reloads = 0
@@ -48,6 +58,7 @@ function makeHost(options: { failRpc?: boolean; enabled?: boolean } = {}) {
         }),
     },
     session: {
+      get: () => Effect.succeed({ model: { providerID: "p", id: "m" } }),
       synthetic: (input: { text: string }) =>
         Effect.sync(() => {
           notices.push(input.text)
@@ -60,13 +71,24 @@ function makeHost(options: { failRpc?: boolean; enabled?: boolean } = {}) {
           return { dispose: Effect.void }
         }),
     },
+    event: {
+      subscribe: () => (options.queue ? Stream.fromQueue(options.queue as Queue.Queue<any>) : Stream.empty),
+    },
     rpc: {
       register: (_definition: unknown, value: typeof handlers) =>
         options.failRpc
           ? Effect.fail(new Error("rpc registration failed"))
           : Effect.sync(() => {
               handlers = value
-              return { dispose: Effect.void }
+              return {
+                events: {
+                  emit: (name: string, data: unknown) =>
+                    Effect.sync(() => {
+                      events.push({ name, data })
+                    }),
+                },
+                dispose: Effect.void,
+              }
             }),
     },
   }
@@ -79,8 +101,18 @@ function makeHost(options: { failRpc?: boolean; enabled?: boolean } = {}) {
     reloads: () => reloads,
     commands,
     notices,
+    events,
   }
 }
+
+const yieldUntil = (check: () => Effect.Effect<boolean>) =>
+  Effect.gen(function* () {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (yield* check()) return
+      yield* Effect.yieldNow
+    }
+    return yield* Effect.die(new Error("condition not reached"))
+  })
 
 describe("Tier Guard", () => {
   test("caps a model at its price tier and restores on disable", async () => {
@@ -147,6 +179,41 @@ describe("Tier Guard", () => {
           const fake = makeHost({ failRpc: true })
           const exit = yield* Effect.exit(Plugin.effect(fake.host as never))
           expect(Exit.isFailure(exit)).toBe(true)
+        }),
+      ).pipe(Effect.provide(TestClock.layer())),
+    )
+  })
+
+  test("emits compaction start, end, and failure for a capped model", async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const queue = yield* Queue.unbounded<unknown>()
+          const fake = makeHost({ queue })
+          yield* Plugin.effect(fake.host as never)
+          yield* fake.host.model.reload()
+
+          yield* Queue.offer(queue, { type: "session.compaction.started", data: { sessionID: "ses_test" } })
+          yield* yieldUntil(() =>
+            Effect.sync(() => fake.events.some((event) => (event.data as { outcome?: string }).outcome === "started")),
+          )
+
+          yield* Queue.offer(queue, { type: "session.compaction.ended", data: { sessionID: "ses_test" } })
+          yield* yieldUntil(() =>
+            Effect.sync(() => fake.events.some((event) => (event.data as { outcome?: string }).outcome === "ended")),
+          )
+
+          yield* Queue.offer(queue, { type: "session.compaction.started", data: { sessionID: "ses_test" } })
+          yield* yieldUntil(() =>
+            Effect.sync(
+              () =>
+                fake.events.filter((event) => (event.data as { outcome?: string }).outcome === "started").length === 2,
+            ),
+          )
+          yield* Queue.offer(queue, { type: "session.compaction.failed", data: { sessionID: "ses_test" } })
+          yield* yieldUntil(() =>
+            Effect.sync(() => fake.events.some((event) => (event.data as { outcome?: string }).outcome === "failed")),
+          )
         }),
       ).pipe(Effect.provide(TestClock.layer())),
     )

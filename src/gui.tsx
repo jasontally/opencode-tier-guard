@@ -1,5 +1,6 @@
 import { Command, Plugin } from "@opencode/plugin/gui"
-import { parseToggleResult, TierGuardRpc } from "./rpc.js"
+import { compactionMessage, compactionVariant } from "./copy.js"
+import { parseCompaction, parseToggleResult, TierGuardRpc } from "./rpc.js"
 
 export default Plugin.define({
   i18n: {
@@ -30,6 +31,18 @@ export default Plugin.define({
       }
     }
 
+    const unsubscribe = client().events.on("compaction", (event) => {
+      const data = parseCompaction(event.data)
+      if (!data) return
+      const variant = compactionVariant(data)
+      ctx.toast.show({
+        title: ctx.t("title"),
+        description: compactionMessage(data),
+        variant: variant === "info" ? "default" : variant,
+        duration: data.outcome === "started" ? 10_000 : 5_000,
+      })
+    })
+
     const remove = ctx.add(
       Command,
       (): Command => ({
@@ -42,6 +55,9 @@ export default Plugin.define({
       }),
     )
 
-    return () => remove()
+    return () => {
+      unsubscribe()
+      remove()
+    }
   },
 })

@@ -54,7 +54,13 @@ The fallback to a shorter summary request is visible in the 52k number. The
 compaction still succeeded and stayed under the tier.
 
 The tradeoff is explicit: while enabled, the model cannot use the higher tier.
-The model picker shows the capped window. `/tier` restores the source limits.
+The model picker still shows the real context window; only the input limit is
+capped. `/tier` restores the source limits.
+
+Tier Guard reads the tiers from `Model.Info.cost`, which OpenCode already derives
+from models.dev. It does not fetch the catalog itself. It emits a
+`session.compaction` RPC event while a capped model compacts; the TUI and desktop
+GUI show a toast, and the mobile client shows the core compaction row.
 
 ## Prior art
 

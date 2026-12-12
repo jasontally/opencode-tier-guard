@@ -1,13 +1,19 @@
 import { describe, expect, test } from "bun:test"
-import { parseToggleResult } from "../src/rpc.js"
+import { parseCompaction, parseToggleResult } from "../src/rpc.js"
 
-describe("parseToggleResult", () => {
-  test("accepts a valid result", () => {
+describe("RPC decoding", () => {
+  test("decodes toggle and compaction payloads", () => {
     expect(parseToggleResult({ enabled: true, message: "on" })).toEqual({ enabled: true, message: "on" })
+    expect(parseCompaction({ sessionID: "s", model: "p/m", threshold: 100_000, outcome: "started" })).toEqual({
+      sessionID: "s",
+      model: "p/m",
+      threshold: 100_000,
+      outcome: "started",
+    })
   })
 
-  test("rejects a malformed result", () => {
+  test("rejects malformed payloads", () => {
     expect(parseToggleResult({ enabled: "yes" })).toBeUndefined()
-    expect(parseToggleResult(undefined)).toBeUndefined()
+    expect(parseCompaction({ outcome: "maybe" })).toBeUndefined()
   })
 })

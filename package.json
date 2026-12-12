@@ -1,8 +1,8 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
   "name": "opencode-tier-guard",
-  "version": "0.1.0",
-  "description": "Compacts OpenCode sessions before models enter a higher context-price tier",
+  "version": "0.2.0",
+  "description": "Compact OpenCode sessions before a model enters a higher context-price tier",
   "type": "module",
   "license": "MIT",
   "exports": {
@@ -14,16 +14,19 @@
   "files": [
     "src",
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.tui.json && tsc --noEmit -p tsconfig.gui.json",
-    "build:gui": "vite build"
+    "build:gui": "vite build",
+    "prepack": "vite build"
   },
   "dependencies": {
-    "@opencode/plugin": "2.4.2",
-    "@opencode/schema": "2.4.2",
+    "@opencode/plugin": "2.5.1",
+    "@opencode/schema": "2.5.1",
     "effect": "4.1.0"
   },
   "devDependencies": {
@@ -39,5 +42,29 @@
     "@opentui/core": ">=0.6.6",
     "@opentui/solid": ">=0.6.6",
     "solid-js": ">=1.9.0"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jasontally/opencode-tier-guard.git"
+  },
+  "homepage": "https://github.com/jasontally/opencode-tier-guard#readme",
+  "bugs": {
+    "url": "https://github.com/jasontally/opencode-tier-guard/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "context",
+    "compaction",
+    "pricing",
+    "tokens",
+    "cost"
+  ],
+  "engines": {
+    "opencode": ">=2.4.0 <3"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "types": "./src/index.ts"
 }
