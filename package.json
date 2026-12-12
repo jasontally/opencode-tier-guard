@@ -22,7 +22,7 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.tui.json && tsc --noEmit -p tsconfig.gui.json",
     "build:gui": "vite build",
-    "prepack": "vite build"
+    "prepublishOnly": "vite build"
   },
   "dependencies": {
     "@opencode/plugin": "2.5.1",
