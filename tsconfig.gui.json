@@ -4,6 +4,6 @@
     "jsxImportSource": "solid-js",
     "types": ["bun", "vite/client"]
   },
-  "include": ["src/gui.tsx"],
+  "include": ["src/gui.tsx", "test/gui"],
   "exclude": []
 }

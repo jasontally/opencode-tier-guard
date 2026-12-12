@@ -135,7 +135,9 @@ export const Plugin = define({
             if (!model) return
             const threshold = lowestTier(model.cost)
             if (threshold === undefined) return
-            if (model.limit.input !== threshold) return
+            // The API model list can be the source list, not the transformed
+            // one. Accept either the rule's cap or an input already at it.
+            if (!capLimits(model.limit, threshold) && model.limit.input !== threshold) return
             const label = `${model.providerID}/${model.modelID}`
             active.set(sessionID, { model: label, threshold })
             yield* registration.events

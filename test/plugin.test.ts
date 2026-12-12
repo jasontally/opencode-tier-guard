@@ -219,6 +219,34 @@ describe("Tier Guard", () => {
     )
   })
 
+  test("labels a compaction when the source list has no input cap", async () => {
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const queue = yield* Queue.unbounded<unknown>()
+          const fake = makeHost({ queue })
+          yield* Plugin.effect(fake.host as never)
+
+          // The transform writes the cap into SOURCE. The API list returns the
+          // source model, so remove it to match production.
+          const model = SOURCE[0]!
+          const saved = model.limit.input
+          model.limit.input = undefined
+          try {
+            yield* Queue.offer(queue, { type: "session.compaction.started", data: { sessionID: "ses_test" } })
+            yield* yieldUntil(() =>
+              Effect.sync(() =>
+                fake.events.some((event) => (event.data as { outcome?: string }).outcome === "started"),
+              ),
+            )
+          } finally {
+            model.limit.input = saved
+          }
+        }),
+      ).pipe(Effect.provide(TestClock.layer())),
+    )
+  })
+
   test("persists the setting and starts enabled by default", async () => {
     await Effect.runPromise(
       Effect.scoped(

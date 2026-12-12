@@ -4,6 +4,6 @@
     "jsxImportSource": "@opentui/solid",
     "types": ["bun"]
   },
-  "include": ["src/tui.tsx"],
+  "include": ["src/tui.tsx", "test/ui"],
   "exclude": []
 }
