@@ -18,7 +18,7 @@ type EventHandler = (event: { type: string; data: unknown }) => void
 function makeContext() {
   const toasts: Toast[] = []
   const commands: Array<Record<string, any>> = []
-  const rpcCalls: Array<{ rpcId: string; method: string; input: unknown }> = []
+  const rpcCalls: Array<{ rpcId: string; method: string; input: unknown; options?: unknown }> = []
   const handlers: EventHandler[] = []
   const prefixes: string[] = []
   let toggleResult: unknown = { enabled: true, message: "Tier Guard enabled." }
@@ -26,8 +26,8 @@ function makeContext() {
 
   const services: Record<string, unknown> = {
     Server: {
-      RpcAsync: async (rpcId: string, method: string, input: unknown) => {
-        rpcCalls.push({ rpcId, method, input })
+      RpcAsync: async (rpcId: string, method: string, input: unknown, options?: unknown) => {
+        rpcCalls.push({ rpcId, method, input, ...(options === undefined ? {} : { options }) })
         if (toggleError) {
           return { ok: false, status: 400, json: { _tag: "RpcError", message: toggleError.message }, error: toggleError.message }
         }
@@ -43,8 +43,13 @@ function makeContext() {
         }
       },
     },
+    Sessions: { Routed: () => ({ id: "ses_test", directory: "/project" }) },
+    Composer: { Directory: () => "/project" },
     Toast: { Show: (toast: Toast) => toasts.push(toast) },
-    I18n: { T: (key: string) => en[key] ?? key },
+    I18n: {
+      T: (key: string) => en[key] ?? key,
+      Number: (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ","),
+    },
   }
 
   const context = {
@@ -109,7 +114,9 @@ describe("Tier Guard desktop GUI", () => {
     const fake = setup()
     fake.commands[0]!.run()
     await flush()
-    expect(fake.rpcCalls).toEqual([{ rpcId: RPC_ID, method: "toggle", input: {} }])
+    expect(fake.rpcCalls).toEqual([
+      { rpcId: RPC_ID, method: "toggle", input: {}, options: { directory: "/project" } },
+    ])
     expect(fake.toasts.at(-1)).toEqual({
       title: "Tier Guard",
       description: "Tier Guard enabled.",

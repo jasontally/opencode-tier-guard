@@ -9,6 +9,8 @@
 - Update `@opencode/plugin` and `@opencode/schema` to 2.6.0 and require
   OpenCode `>=2.6.0 <3`.
 - Keep server, RPC, TUI, `/tier`, model cap, and compaction behavior.
+- Use Psychoscript `I18n.Number` for the toast threshold and scope the GUI
+  command RPC to the active workspace directory.
 - Remove the Vite GUI build. The GUI toast and command use the Psychoscript
   `Toast`, `Command`, `Server`, and `I18n` services.
 

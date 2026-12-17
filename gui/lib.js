@@ -27,12 +27,25 @@ function parseCompaction(value) {
   }
 }
 
-function compactionMessage(compaction) {
+function formatCount(value, format) {
+  if (typeof format === "function") return format(value)
+  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+}
+
+function compactionMessage(compaction, format) {
   if (compaction.outcome === "started") {
-    return `Compacting before the ${compaction.threshold.toLocaleString("en-US")} token price tier.`
+    return `Compacting before the ${formatCount(compaction.threshold, format)} token price tier.`
   }
   if (compaction.outcome === "failed") return "Early compaction failed."
   return "Early compaction finished."
+}
+
+function errorMessage(error, fallback) {
+  if (error && typeof error === "object" && typeof error.message === "string" && error.message !== "") {
+    return error.message
+  }
+  if (typeof error === "string" && error !== "") return error
+  return fallback
 }
 
 function compactionVariant(compaction) {
@@ -48,4 +61,5 @@ module.exports = {
   parseCompaction,
   compactionMessage,
   compactionVariant,
+  errorMessage,
 }
