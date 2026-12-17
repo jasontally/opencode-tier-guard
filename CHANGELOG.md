@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+- Move the desktop GUI part to the OpenCode 2.6.0 Psychoscript plugin format:
+  `./gui-experimental` exports `gui/plugin.toml`, and the window code is plain
+  CommonJS in `gui/init.js`. The legacy prebuilt Electron CJS bundle is no
+  longer supported by OpenCode 2.6.0.
+- Update `@opencode/plugin` and `@opencode/schema` to 2.6.0 and require
+  OpenCode `>=2.6.0 <3`.
+- Keep server, RPC, TUI, `/tier`, model cap, and compaction behavior.
+- Remove the Vite GUI build. The GUI toast and command use the Psychoscript
+  `Toast`, `Command`, `Server`, and `I18n` services.
+
 ## 0.2.2
 
 - Fix the compaction toast for models whose source limit has no input cap. The

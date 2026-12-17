@@ -1,0 +1,7 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "tier-guard"
+name = "Tier Guard"
+version = "0.3.0"
+contract = "1.21"
+description = "Compact before a higher context-price tier"
+capabilities = ["server-write"]

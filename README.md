@@ -72,7 +72,9 @@ opencode plugin add github:jasontally/opencode-tier-guard#main
 ```
 
 From a local checkout, add its absolute path to `plugins` and run
-`bun install && bun run build:gui`.
+`bun install`.
+
+Tier Guard 0.3.0 requires OpenCode 2.6.0 or later.
 
 ## Limits
 
@@ -97,7 +99,8 @@ Deviations:
 - `F1` does not apply: the plugin reads no config by design.
 - `K2` does not apply: one settings write and one model reload per toggle.
 - `L2` does not apply: the core test fixtures are not published.
-- The GUI part is experimental and ships as a prebuilt CommonJS bundle.
+- The GUI part is experimental Psychoscript JavaScript in `gui/` with a
+  `plugin.toml` manifest. It requires OpenCode 2.6.0 or later.
 
 ## Develop
 
@@ -105,5 +108,4 @@ Deviations:
 bun install
 bun test
 bun run typecheck
-bun run build:gui
 ```

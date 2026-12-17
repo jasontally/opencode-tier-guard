@@ -1,91 +1,143 @@
 import { describe, expect, test } from "bun:test"
-import Plugin from "../../src/gui"
-import { compactionMessage } from "../../src/copy.js"
 import { compaction } from "../fixtures/compaction.js"
+import { loadGui, loadLocale } from "./load.js"
 
-type Toast = Record<string, unknown>
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+const en = loadLocale("en.json")
+const RPC_ID = "jasontally.model.tier-guard"
+
+interface Toast {
+  title: string
+  description?: string
+  variant?: string
+  duration?: number
+}
+
+type EventHandler = (event: { type: string; data: unknown }) => void
 
 function makeContext() {
   const toasts: Toast[] = []
-  const adds: Array<{ kind: unknown; factory: unknown }> = []
-  let changed: ((event: { data: unknown }) => void) | undefined
-  let unsubscribed = false
-  let removed = 0
+  const commands: Array<Record<string, any>> = []
+  const rpcCalls: Array<{ rpcId: string; method: string; input: unknown }> = []
+  const handlers: EventHandler[] = []
+  const prefixes: string[] = []
+  let toggleResult: unknown = { enabled: true, message: "Tier Guard enabled." }
+  let toggleError: Error | undefined
 
-  const rpc = {
-    toggle: async () => ({ enabled: true, message: "Tier Guard enabled." }),
-    events: {
-      on: (_name: string, handler: (event: { data: unknown }) => void) => {
-        changed = handler
-        return () => {
-          unsubscribed = true
+  const services: Record<string, unknown> = {
+    Server: {
+      RpcAsync: async (rpcId: string, method: string, input: unknown) => {
+        rpcCalls.push({ rpcId, method, input })
+        if (toggleError) {
+          return { ok: false, status: 400, json: { _tag: "RpcError", message: toggleError.message }, error: toggleError.message }
+        }
+        return { ok: true, status: 200, json: { output: toggleResult } }
+      },
+      OnEvent: (prefix: string) => {
+        prefixes.push(prefix)
+        return {
+          Connect: (handler: EventHandler) => {
+            handlers.push(handler)
+            return { Connected: true, Disconnect() {} }
+          },
         }
       },
     },
+    Toast: { Show: (toast: Toast) => toasts.push(toast) },
+    I18n: { T: (key: string) => en[key] ?? key },
   }
 
-  const en = (Plugin as unknown as { i18n: { en: Record<string, string> } }).i18n.en
-
   const context = {
-    client: { rpc: () => rpc },
-    toast: { show: (toast: Toast) => toasts.push(toast) },
-    t: (key: string) => en[key] ?? key,
-    add: (kind: unknown, factory: unknown) => {
-      adds.push({ kind, factory })
-      return () => {
-        removed += 1
-      }
+    GetService: (name: string) => services[name],
+    AddCommand: (spec: Record<string, any>) => {
+      commands.push(spec)
+      return { Withdraw() {}, Refresh() {} }
     },
   }
 
   return {
     context,
     toasts,
-    adds,
-    emit: (data: unknown) => changed?.({ data }),
-    unsubscribed: () => unsubscribed,
-    removed: () => removed,
+    commands,
+    rpcCalls,
+    prefixes,
+    setToggleResult: (next: unknown) => {
+      toggleResult = next
+    },
+    setToggleError: (next: Error | undefined) => {
+      toggleError = next
+    },
+    emit: (type: string, data: unknown) => handlers.forEach((handler) => handler({ type, data })),
   }
 }
 
-describe("Tier Guard desktop", () => {
-  test("maps each compaction outcome to the desktop variant", () => {
-    const fake = makeContext()
-    const off = Plugin.setup!(fake.context as never)
+function setup() {
+  const fake = makeContext()
+  const half = loadGui({ defineWindow: (setupFn) => ({ setup: setupFn }) }) as { setup: (ctx: unknown) => void }
+  half.setup(fake.context)
+  return fake
+}
 
-    fake.emit({ ...compaction, outcome: "started" })
-    fake.emit({ ...compaction, outcome: "ended" })
-    fake.emit({ ...compaction, outcome: "failed" })
+const COMPACTION = `rpc.${RPC_ID}.compaction`
+
+describe("Tier Guard desktop GUI", () => {
+  test("maps each compaction outcome to the desktop toast variant", async () => {
+    const fake = setup()
+    expect(fake.prefixes).toEqual([`rpc.${RPC_ID}.`])
+
+    fake.emit(COMPACTION, { ...compaction, outcome: "started" })
+    fake.emit(COMPACTION, { ...compaction, outcome: "ended" })
+    fake.emit(COMPACTION, { ...compaction, outcome: "failed" })
 
     expect(fake.toasts.map((toast) => toast.variant)).toEqual(["default", "success", "error"])
     expect(fake.toasts.map((toast) => toast.description)).toEqual([
-      compactionMessage({ ...compaction, outcome: "started" }),
-      compactionMessage({ ...compaction, outcome: "ended" }),
-      compactionMessage({ ...compaction, outcome: "failed" }),
+      "Compacting before the 100,000 token price tier.",
+      "Early compaction finished.",
+      "Early compaction failed.",
     ])
-    expect(fake.toasts.map((toast) => toast.duration)).toEqual([10_000, 5_000, 5_000])
-
-    if (typeof off === "function") off()
+    expect(fake.toasts.map((toast) => toast.duration)).toEqual([10, 5, 5])
   })
 
-  test("the desktop command toggles and reports success", async () => {
-    const fake = makeContext()
-    const off = Plugin.setup!(fake.context as never)
+  test("ignores other events and bad compaction data", async () => {
+    const fake = setup()
+    fake.emit(`rpc.${RPC_ID}.other`, compaction)
+    fake.emit(COMPACTION, { sessionID: compaction.sessionID, outcome: "started" })
+    expect(fake.toasts).toEqual([])
+  })
 
-    const command = (fake.adds[0]?.factory as () => { run: () => void })()
-    command.run()
-    await Promise.resolve()
-    await Promise.resolve()
-
-    expect(fake.toasts.at(-1)).toMatchObject({
+  test("the command toggles and reports success", async () => {
+    const fake = setup()
+    fake.commands[0]!.run()
+    await flush()
+    expect(fake.rpcCalls).toEqual([{ rpcId: RPC_ID, method: "toggle", input: {} }])
+    expect(fake.toasts.at(-1)).toEqual({
       title: "Tier Guard",
       description: "Tier Guard enabled.",
       variant: "success",
-      duration: 8_000,
+      duration: 8,
+    })
+  })
+
+  test("disabling uses the default variant and failures use error", async () => {
+    const fake = setup()
+    fake.setToggleResult({ enabled: false, message: "Tier Guard disabled. Original context limits restored." })
+    fake.commands[0]!.run()
+    await flush()
+    expect(fake.toasts.at(-1)).toEqual({
+      title: "Tier Guard",
+      description: "Tier Guard disabled. Original context limits restored.",
+      variant: "default",
+      duration: 8,
     })
 
-    if (typeof off === "function") off()
-    expect(fake.unsubscribed()).toBe(true)
-    expect(fake.removed()).toBe(1)
+    fake.setToggleError(new Error("rpc unavailable"))
+    fake.commands[0]!.run()
+    await flush()
+    expect(fake.toasts.at(-1)).toEqual({
+      title: "Tier Guard",
+      description: "rpc unavailable",
+      variant: "error",
+      duration: 10,
+    })
   })
 })

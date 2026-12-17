@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package.json",
   "name": "opencode-tier-guard",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Compact OpenCode sessions before a model enters a higher context-price tier",
   "type": "module",
   "license": "MIT",
@@ -9,24 +9,22 @@
     ".": "./src/index.ts",
     "./rpc": "./src/rpc.ts",
     "./tui": "./src/tui.tsx",
-    "./gui-experimental": "./dist/gui-experimental.cjs"
+    "./gui-experimental": "./gui/plugin.toml"
   },
   "files": [
     "src",
-    "dist",
+    "gui",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"
   ],
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.tui.json && tsc --noEmit -p tsconfig.gui.json",
-    "build:gui": "vite build",
-    "prepublishOnly": "vite build"
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.tui.json && tsc --noEmit -p tsconfig.gui.json"
   },
   "dependencies": {
-    "@opencode/plugin": "2.5.1",
-    "@opencode/schema": "2.5.1",
+    "@opencode/plugin": "2.6.0",
+    "@opencode/schema": "2.6.0",
     "effect": "4.1.0"
   },
   "devDependencies": {
@@ -34,9 +32,7 @@
     "@opentui/solid": "0.9.9",
     "@types/bun": "1.4.5",
     "solid-js": "1.9.20",
-    "typescript": "7.1.0-beta",
-    "vite": "7.3.8",
-    "vite-plugin-solid": "2.11.17"
+    "typescript": "7.1.0-beta"
   },
   "peerDependencies": {
     "@opentui/core": ">=0.6.6",
@@ -61,7 +57,7 @@
     "cost"
   ],
   "engines": {
-    "opencode": ">=2.4.0 <3"
+    "opencode": ">=2.6.0 <3"
   },
   "publishConfig": {
     "access": "public"

@@ -6,7 +6,9 @@
     "moduleResolution": "bundler",
     "noEmit": true,
     "rootDir": "./",
-    "types": ["bun", "vite/client"],
+    "types": [
+      "bun"
+    ],
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
     "noUncheckedSideEffectImports": true,
@@ -14,6 +16,13 @@
     "jsx": "preserve",
     "jsxImportSource": "solid-js"
   },
-  "include": ["src", "test", "vite.config.ts"],
-  "exclude": ["src/tui.tsx", "src/gui.tsx", "test/ui", "test/gui"]
+  "include": [
+    "src",
+    "test"
+  ],
+  "exclude": [
+    "src/tui.tsx",
+    "test/ui",
+    "test/mobile"
+  ]
 }
