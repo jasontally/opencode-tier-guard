@@ -100,7 +100,8 @@ Deviations:
 - `K2` does not apply: one settings write and one model reload per toggle.
 - `L2` does not apply: the core test fixtures are not published.
 - The GUI part is experimental Psychoscript JavaScript in `gui/` with a
-  `plugin.toml` manifest. It requires OpenCode 2.6.0 or later.
+  `plugin.toml` manifest. It runs outside the core server-plugin contract and
+  requires OpenCode 2.6.0 or later.
 
 ## Develop
 

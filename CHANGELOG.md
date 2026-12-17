@@ -6,8 +6,10 @@
   `./gui-experimental` exports `gui/plugin.toml`, and the window code is plain
   CommonJS in `gui/init.js`. The legacy prebuilt Electron CJS bundle is no
   longer supported by OpenCode 2.6.0.
-- Update `@opencode/plugin` and `@opencode/schema` to 2.6.0 and require
-  OpenCode `>=2.6.0 <3`.
+- Update `@opencode/plugin` and `@opencode/schema` to 2.6.1 and require
+  OpenCode `>=2.6.0 <3`. Verified on OpenCode 2.6.1 TUI and Rune Desktop: trust dialog, compaction started
+  toast, and `Ctrl+K` command; compaction `ended`/`failed` Desktop toasts are
+  not yet checked.
 - Keep server, RPC, TUI, `/tier`, model cap, and compaction behavior.
 - Use Psychoscript `I18n.Number` for the toast threshold and scope the GUI
   command RPC to the active workspace directory.
